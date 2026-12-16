@@ -6,7 +6,7 @@ $pdo = db();
 $error = '';
 
 // Login / logout
-if (($_GET['action'] ?? '') === 'logout') { session_destroy(); header('Location: admin.php'); exit; }
+if (($_GET['action'] ?? '') === 'logout') { $_SESSION = []; session_destroy(); header('Location: admin.php?logged_out=1'); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'login') {
     if (csrf_check()
         && hash_equals($config['admin_user'], $_POST['user'] ?? '')
@@ -102,16 +102,31 @@ $flash = get_flash();
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin — <?= e($config['site_name']) ?></title>
 <link rel="stylesheet" href="assets/css/style.css">
+<style>
+/* Prominent logout (nav is hidden on mobile in main CSS, so keep these visible) */
+.btn-logout{display:inline-block;background:linear-gradient(135deg,#e05252,#b91c1c);color:#fff!important;
+  font-weight:800;text-decoration:none;border:2px solid var(--gold,#e8b64c);border-radius:999px;
+  padding:10px 20px;font-size:1rem;line-height:1.2;box-shadow:0 6px 18px rgba(185,28,28,.45)}
+.btn-logout:hover{filter:brightness(1.12)}
+.logout-bar{display:flex;justify-content:center;margin:18px 0 6px}
+.logout-bar .btn-logout{padding:14px 34px;font-size:1.1rem}
+@media(max-width:820px){
+  .header{flex-wrap:wrap;gap:12px}
+  .header nav{display:flex!important;gap:12px;align-items:center}
+  .logout-bar .btn-logout{width:100%;text-align:center;padding:16px;font-size:1.15rem}
+}
+</style>
 </head><body>
 <header class="header">
   <a class="logo" href="index.php"><span class="logo-mark">✂</span> ANASS<span class="amp">&amp;</span>SALON</a>
   <nav><a href="index.php">← Back to site</a>
-  <?php if ($logged): ?><a href="admin.php?action=logout">Logout</a><?php endif; ?></nav>
+  <?php if ($logged): ?><a class="btn-logout" href="admin.php?action=logout">🚪 Déconnecter</a><?php endif; ?></nav>
 </header>
 <div class="pole"></div>
 <main class="block">
 <?php if (!$logged): ?>
   <div class="section-head"><div class="eyebrow">Admin</div><h2>Login</h2></div>
+  <?php if (($_GET['logged_out'] ?? '') === '1'): ?><div class="alert alert-success">🚪 Déconnecté. À bientôt !</div><?php endif; ?>
   <?php if ($error): ?><div class="alert alert-error">⚠️ <?= e($error) ?></div><?php endif; ?>
   <form class="form form-narrow" method="post">
     <?= csrf_field() ?><input type="hidden" name="form" value="login">
@@ -121,6 +136,7 @@ $flash = get_flash();
   </form>
 <?php else: ?>
   <div class="section-head"><div class="eyebrow">Dashboard</div><h2>Bookings &amp; messages</h2></div>
+  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout">🚪 Déconnecter</a></div>
   <?php if ($flash): ?><div class="alert alert-<?= e($flash[0]) ?>"><?= e($flash[1]) ?></div><?php endif; ?>
   <div class="stats stats-admin">
     <div><b><?= $stats['total'] ?></b><span>total bookings</span></div>
@@ -172,6 +188,7 @@ $flash = get_flash();
     <label>Confirm new password<input name="confirm_password" type="password" required minlength="8" autocomplete="new-password"></label>
     <button class="btn btn-gold btn-lg" type="submit">Change password</button>
   </form>
+  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout">🚪 Déconnecter</a></div>
 <?php endif; ?>
 </main>
 </body></html>
