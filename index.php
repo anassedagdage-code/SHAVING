@@ -6,8 +6,11 @@ $pdo = db();
 
 // ---------- Availability JSON endpoint ----------
 // GET index.php?availability=YYYY-MM-DD
-// -> {"date":..., "capacity":3, "day_full":bool,
+// -> {"date":..., "capacity":3, "day_full":bool, "day_over":bool,
+//     "available_slots":n,
 //     "slots":{"09:00":{"booked":n,"remaining":n,"full":bool,"past":bool}, ...}}
+// day_full = every non-past slot is booked full; day_over = all slots past
+// (evening) — the day is NOT full, it is simply over.
 if (isset($_GET['availability'])) {
     $date = (string)$_GET['availability'];
     header('Content-Type: application/json; charset=utf-8');
@@ -18,13 +21,14 @@ if (isset($_GET['availability'])) {
         exit;
     }
     $slots = slot_availability($pdo, $date, $config['time_slots'], (int)$config['slot_capacity']);
-    $dayFull = true;
-    foreach ($slots as $s) if (!$s['full'] && !$s['past']) { $dayFull = false; break; }
+    $summary = availability_summary($slots);
     echo json_encode([
-        'date'     => $date,
-        'capacity' => (int)$config['slot_capacity'],
-        'day_full' => $dayFull,
-        'slots'    => $slots,
+        'date'            => $date,
+        'capacity'        => (int)$config['slot_capacity'],
+        'day_full'        => $summary['day_full'],
+        'day_over'        => $summary['day_over'],
+        'available_slots' => $summary['available_slots'],
+        'slots'           => $slots,
     ]);
     exit;
 }
@@ -35,7 +39,7 @@ $errors = [];
 
 // ---------- Handle booking ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking') {
-    if (!csrf_check()) { $errors[] = 'Session expired, please try again.'; }
+    if (!csrf_check()) { $errors[] = 'Session expirée, veuillez réessayer.'; }
     $name  = trim($_POST['name'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -44,22 +48,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
     $date  = $_POST['date'] ?? '';
     $time  = $_POST['time'] ?? '';
 
-    if (mb_strlen($name) < 3) $errors[] = 'Please enter your full name.';
-    if (!preg_match('/^[0-9+\s]{8,15}$/', $phone)) $errors[] = 'Please enter a valid phone number.';
-    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Invalid email address.';
+    if (mb_strlen($name) < 3) $errors[] = 'Veuillez saisir votre nom complet.';
+    if (!preg_match('/^[0-9+\s]{8,15}$/', $phone)) $errors[] = 'Veuillez saisir un numéro de téléphone valide.';
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Adresse e-mail invalide.';
     $svc = null;
     foreach ($services as $s) if ((int)$s['id'] === $sid) $svc = $s;
-    if (!$svc) $errors[] = 'Please choose a service.';
+    if (!$svc) $errors[] = 'Veuillez choisir un service.';
     $tz = new DateTimeZone('Africa/Casablanca');
     $todayCasa = (new DateTimeImmutable('now', $tz))->format('Y-m-d');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $todayCasa)
-        $errors[] = 'Please choose a valid date (today or later).';
+        $errors[] = 'Veuillez choisir une date valide (aujourd\'hui ou plus tard).';
     if (!in_array($time, $config['time_slots'], true)) {
-        $errors[] = 'Please choose a time slot.';
+        $errors[] = 'Veuillez choisir un créneau horaire.';
     } elseif (!$errors || $date >= $todayCasa) {
         $slotDt = DateTimeImmutable::createFromFormat('Y-m-d H:i', "$date $time", $tz);
         if ($slotDt && $slotDt <= new DateTimeImmutable('now', $tz))
-            $errors[] = '🚫 Had sa3a dazet / Cette heure est déjà passée — khtar sa3a akhra.';
+            $errors[] = '🚫 Cette heure est déjà passée — choisissez une autre heure.';
     }
 
     if (!$errors) {
@@ -68,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
             WHERE booking_date=? AND booking_time=? AND status!='cancelled'");
         $st->execute([$date, $time]);
         if ((int)$st->fetchColumn() >= $config['slot_capacity']) {
-            $errors[] = "🚫 Had sa3a 3amra / Ce créneau ($time) est complet — khtar sa3a akhra, choisissez une autre heure.";
+            $errors[] = "🚫 Ce créneau ($time) est complet — choisissez une autre heure.";
         } else {
             $token = bin2hex(random_bytes(16));
             $st = $pdo->prepare("INSERT INTO bookings
@@ -92,16 +96,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
 
 // ---------- Handle contact message ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'contact') {
-    if (!csrf_check()) { $errors[] = 'Session expired, please try again.'; }
+    if (!csrf_check()) { $errors[] = 'Session expirée, veuillez réessayer.'; }
     $name = trim($_POST['c_name'] ?? ''); $email = trim($_POST['c_email'] ?? '');
     $phone = trim($_POST['c_phone'] ?? ''); $msg = trim($_POST['c_message'] ?? '');
-    if (mb_strlen($name) < 3) $errors[] = 'Please enter your name.';
-    if (mb_strlen($msg) < 5) $errors[] = 'Please write a message.';
-    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Invalid email address.';
+    if (mb_strlen($name) < 3) $errors[] = 'Veuillez saisir votre nom.';
+    if (mb_strlen($msg) < 5) $errors[] = 'Veuillez écrire un message.';
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Adresse e-mail invalide.';
     if (!$errors) {
         $st = $pdo->prepare("INSERT INTO messages (name,email,phone,message) VALUES (?,?,?,?)");
         $st->execute([$name,$email,$phone,$msg]);
-        flash('success', '✅ Message sent! We will reply as soon as possible.');
+        flash('success', '✅ Message envoyé ! Nous vous répondrons dès que possible.');
         header('Location: index.php#contact'); exit;
     }
 }
@@ -112,8 +116,12 @@ $service_img = function ($name) {
     return 'assets/images/' . preg_replace('/[^a-z0-9]+/', '-', strtolower($name)) . '.jpg';
 };
 $tzCasa = new DateTimeZone('Africa/Casablanca');
-$today = (new DateTimeImmutable('now', $tzCasa))->format('Y-m-d');
-$maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('Y-m-d');
+$nowCasa = new DateTimeImmutable('now', $tzCasa);
+$today = $nowCasa->format('Y-m-d');
+// After the last slot (20:00) default to tomorrow so evening visitors
+// immediately see bookable slots instead of a past/"full" today.
+$defaultDate = default_booking_date($config['time_slots'], $nowCasa);
+$maxDate = $nowCasa->modify('+30 days')->format('Y-m-d');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -142,6 +150,7 @@ $maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('
 .availability-msg.show{display:block}
 .availability-msg.full{background:rgba(220,60,60,.14);border:1px solid rgba(220,60,60,.55);color:#ff9a9a}
 .availability-msg.ok{background:rgba(80,200,120,.12);border:1px solid rgba(80,200,120,.45);color:#9fe6b8}
+.availability-msg.over{background:rgba(120,140,220,.13);border:1px solid rgba(120,140,220,.5);color:#b9c6ff}
 </style>
 </head>
 <body>
@@ -248,16 +257,16 @@ $maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('
   <div class="ticket" id="ticket">
     <div class="ticket-head">
       <div class="t-salon">🎟️ ANASS &amp; SALON</div>
-      <div class="t-title">Ticket de réservation / Booking ticket</div>
+      <div class="t-title">Ticket de réservation</div>
     </div>
     <div class="ticket-row"><span>🔖 Référence</span><b>#<?= (int)$ticket['id'] ?></b></div>
     <div class="ticket-row"><span>👤 Nom</span><b><?= e($ticket['customer_name']) ?></b></div>
     <div class="ticket-row"><span>✂️ Service</span><b><?= e($ticket['service']) ?></b></div>
-    <?php if (!empty($ticket['barber'])): ?><div class="ticket-row"><span>💈 Barber</span><b><?= e($ticket['barber']) ?></b></div><?php endif; ?>
+    <?php if (!empty($ticket['barber'])): ?><div class="ticket-row"><span>💈 Barbier</span><b><?= e($ticket['barber']) ?></b></div><?php endif; ?>
     <div class="ticket-row"><span>📅 Date</span><b><?= e($ticket['booking_date']) ?></b></div>
     <div class="ticket-row"><span>🕘 Heure</span><b><?= e($ticket['booking_time']) ?></b></div>
     <div class="ticket-row"><span>💰 Prix</span><b><?= (int)$ticket['price'] ?> <?= e($config['currency']) ?></b></div>
-    <div class="ticket-status">⏳ En attente de confirmation / Pending confirmation</div>
+    <div class="ticket-status">⏳ En attente de confirmation</div>
     <p class="ticket-note">Le salon va confirmer votre rendez-vous et vous envoyer le ticket de confirmation sur WhatsApp. Merci ! 💈</p>
     <?php if (!empty($ticket['token'])): ?>
     <div style="text-align:center;margin-top:16px"><a class="btn btn-gold btn-lg" href="ticket.php?id=<?= (int)$ticket['id'] ?>&amp;t=<?= e($ticket['token']) ?>">⬇️ Télécharger mon ticket</a></div>
@@ -284,7 +293,7 @@ $maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('
           <?php endforeach; ?>
         </select></label>
       <label>Date *<input name="date" id="bookingDate" type="date" required
-             value="<?= $today ?>" min="<?= $today ?>" max="<?= $maxDate ?>"></label>
+             value="<?= $defaultDate ?>" min="<?= $today ?>" max="<?= $maxDate ?>"></label>
       <label>Time *
         <select name="time" id="timeSelect" required><option value="">— Choose a slot —</option>
           <?php foreach ($config['time_slots'] as $t): ?><option value="<?= e($t) ?>"><?= e($t) ?></option><?php endforeach; ?>
@@ -322,7 +331,7 @@ $maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('
 </footer>
 <script src="assets/js/app.js"></script>
 <script>
-// Slot availability: full ("3amra") / past slots are disabled for the chosen date.
+// Slot availability: full / past slots are disabled for the chosen date.
 (function () {
   var dateInput = document.getElementById('bookingDate');
   var timeSelect = document.getElementById('timeSelect');
@@ -339,10 +348,10 @@ $maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('
       if (!s) return;
       if (s.past) {
         opt.disabled = true;
-        opt.textContent = opt.value + ' — Passée / dazet 🚫';
+        opt.textContent = opt.value + ' — Passée 🚫';
       } else if (s.full) {
         opt.disabled = true;
-        opt.textContent = opt.value + ' — Complet / 3amra 🚫';
+        opt.textContent = opt.value + ' — Complet 🚫';
       } else {
         opt.disabled = false;
         anyAvailable = true;
@@ -353,13 +362,25 @@ $maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('
     // Keep the chosen slot if it is still available, else reset.
     var prevOpt = timeSelect.querySelector('option[value="' + previous + '"]');
     timeSelect.value = (prevOpt && !prevOpt.disabled) ? previous : '';
-    if (!anyAvailable || data.day_full) {
+    var availableCount = (typeof data.available_slots === 'number')
+      ? data.available_slots
+      : Object.keys(data.slots).filter(function (t) {
+          return !data.slots[t].full && !data.slots[t].past;
+        }).length;
+    if (data.day_over) {
+      // All slots are in the past (evening) — the day is over, NOT full.
+      msg.className = 'availability-msg show over';
+      msg.textContent = '🌙 Les créneaux d\'aujourd\'hui sont passés — choisissez demain.';
+      submit.disabled = true;
+    } else if (data.day_full || !anyAvailable) {
       msg.className = 'availability-msg show full';
-      msg.textContent = '🚫 Had nhar 3amer / Ce jour est complet — choisissez un autre jour.';
+      msg.textContent = '🚫 Ce jour est complet — choisissez un autre jour.';
       submit.disabled = true;
     } else {
       msg.className = 'availability-msg show ok';
-      msg.textContent = '✅ Kaynin places f had nhar / Il reste des places ce jour-là.';
+      msg.textContent = '✅ Il reste des places : ' + availableCount
+        + (availableCount === 1 ? ' créneau disponible' : ' créneaux disponibles')
+        + ' ce jour-là.';
       submit.disabled = false;
     }
   }

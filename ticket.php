@@ -24,9 +24,9 @@ if (!$bk) {
     exit;
 }
 $statusMap = [
-    'confirmed' => ['✅ Confirmé / Confirmed', '#25d366'],
-    'pending'   => ['⏳ En attente de confirmation / Pending', '#f5d07a'],
-    'cancelled' => ['🚫 Refusé / Cancelled', '#e05252'],
+    'confirmed' => ['✅ Confirmé', '#25d366'],
+    'pending'   => ['⏳ En attente de confirmation', '#f5d07a'],
+    'cancelled' => ['🚫 Refusé', '#e05252'],
 ];
 [$statusLabel, $statusColor] = $statusMap[$bk['status']] ?? [e($bk['status']), '#f5d07a'];
 $ticketData = [
@@ -74,12 +74,12 @@ $ticketData = [
 <div class="ticket" id="ticket">
   <div class="t-head">
     <div class="t-salon">🎟️ ANASS &amp; SALON</div>
-    <div class="t-title">Ticket de rendez-vous / Booking ticket</div>
+    <div class="t-title">Ticket de rendez-vous</div>
   </div>
   <div class="row"><span>🔖 Référence</span><b>#<?= (int)$bk['id'] ?></b></div>
   <div class="row"><span>👤 Nom</span><b><?= e($bk['customer_name']) ?></b></div>
   <div class="row"><span>✂️ Service</span><b><?= e($bk['service']) ?></b></div>
-  <?php if (!empty($bk['barber'])): ?><div class="row"><span>💈 Barber</span><b><?= e($bk['barber']) ?></b></div><?php endif; ?>
+  <?php if (!empty($bk['barber'])): ?><div class="row"><span>💈 Barbier</span><b><?= e($bk['barber']) ?></b></div><?php endif; ?>
   <div class="row"><span>📅 Date</span><b><?= e($bk['booking_date']) ?></b></div>
   <div class="row"><span>🕘 Heure</span><b><?= e($bk['booking_time']) ?></b></div>
   <div class="row"><span>💰 Prix</span><b><?= (int)$bk['price'] ?> <?= e($config['currency']) ?></b></div>

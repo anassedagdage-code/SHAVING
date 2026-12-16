@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'login')
         && password_verify($_POST['password'] ?? '', $config['admin_hash'])) {
         $_SESSION['admin'] = true; header('Location: admin.php'); exit;
     }
-    $error = 'Wrong username or password.';
+    $error = 'Nom d\'utilisateur ou mot de passe incorrect.';
 }
 $logged = !empty($_SESSION['admin']);
 
@@ -23,7 +23,7 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
         $id = (int)$_POST['id']; $act = $_POST['act'] ?? '';
         if ($act === 'delete') {
             $pdo->prepare("DELETE FROM bookings WHERE id=?")->execute([$id]);
-            flash('success', 'Booking deleted.');
+            flash('success', 'Réservation supprimée.');
         } elseif (in_array($act, ['confirmed','cancelled','pending'], true)) {
             $pdo->prepare("UPDATE bookings SET status=? WHERE id=?")->execute([$act, $id]);
             if ($act === 'confirmed') {
@@ -39,7 +39,7 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
                         'name' => $bk['customer_name'],
                     ];
                 }
-                flash('success', '✅ Booking confirmed! Envoyez le ticket de confirmation au client sur WhatsApp 👇');
+                flash('success', '✅ Réservation confirmée ! Envoyez le ticket de confirmation au client sur WhatsApp 👇');
             } elseif ($act === 'cancelled') {
                 // Offer the WhatsApp refusal message for this client right away
                 $st = $pdo->prepare("SELECT b.*, s.name AS service, s.price, br.name AS barber
@@ -52,9 +52,9 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
                         'name' => $bk['customer_name'],
                     ];
                 }
-                flash('success', '🚫 Booking refusé. Envoyez le message de refus au client sur WhatsApp 👇');
+                flash('success', '🚫 Réservation refusée. Envoyez le message de refus au client sur WhatsApp 👇');
             } else {
-                flash('success', 'Booking updated.');
+                flash('success', 'Réservation mise à jour.');
             }
         }
     }
@@ -68,19 +68,19 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
 // Change admin password (owner sets his own; hash stored in config.php)
 if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'change_password') {
     if (!csrf_check()) {
-        flash('error', 'Security token expired. Please try again.');
+        flash('error', 'Jeton de sécurité expiré. Veuillez réessayer.');
     } else {
         $current = (string)($_POST['current_password'] ?? '');
         $new     = (string)($_POST['new_password'] ?? '');
         $confirm = (string)($_POST['confirm_password'] ?? '');
         if (!password_verify($current, $config['admin_hash'])) {
-            flash('error', 'Current password is wrong.');
+            flash('error', 'Le mot de passe actuel est incorrect.');
         } elseif (strlen($new) < 8) {
-            flash('error', 'New password must be at least 8 characters.');
+            flash('error', 'Le nouveau mot de passe doit contenir au moins 8 caractères.');
         } elseif (!hash_equals($new, $confirm)) {
-            flash('error', 'New password and confirmation do not match.');
+            flash('error', 'Le nouveau mot de passe et sa confirmation ne correspondent pas.');
         } elseif (hash_equals($new, $current)) {
-            flash('error', 'New password must be different from the current one.');
+            flash('error', 'Le nouveau mot de passe doit être différent de l\'actuel.');
         } else {
             $configFile = __DIR__ . '/config.php';
             $contents = @file_get_contents($configFile);
@@ -93,17 +93,17 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
                 $replacements
             );
             if ($updated === null || empty($replacements)) {
-                flash('error', 'Could not update config.php (admin_hash not found). Password unchanged.');
+                flash('error', 'Impossible de mettre à jour config.php (admin_hash introuvable). Mot de passe inchangé.');
             } elseif (!is_writable($configFile)) {
-                flash('error', 'config.php is not writable on the server. Password unchanged — make config.php writable or ask your host.');
+                flash('error', 'config.php n\'est pas modifiable sur le serveur. Mot de passe inchangé — rendez config.php modifiable ou contactez votre hébergeur.');
             } else {
                 $tmp = $configFile . '.tmp-' . bin2hex(random_bytes(4));
                 if (@file_put_contents($tmp, $updated, LOCK_EX) !== false && @rename($tmp, $configFile)) {
                     if (function_exists('opcache_invalidate')) @opcache_invalidate($configFile, true);
-                    flash('success', '✅ Password changed. Use your new password next time you log in.');
+                    flash('success', '✅ Mot de passe modifié. Utilisez votre nouveau mot de passe à la prochaine connexion.');
                 } else {
                     @unlink($tmp);
-                    flash('error', 'Could not write config.php. Password unchanged.');
+                    flash('error', 'Impossible d\'écrire dans config.php. Mot de passe inchangé.');
                 }
             }
         }
@@ -206,7 +206,7 @@ $waRefusal = $_SESSION['wa_refusal'] ?? null; unset($_SESSION['wa_refusal']);
         <input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
         <button name="act" value="confirmed" title="Confirm">✅</button>
         <button name="act" value="cancelled" title="Cancel">🚫</button>
-        <button name="act" value="delete" title="Delete" onclick="return confirm('Delete this booking?')">🗑️</button>
+        <button name="act" value="delete" title="Delete" onclick="return confirm('Supprimer cette réservation ?')">🗑️</button>
       </form>
       <?php if ($b['status'] === 'confirmed'): ?>
       <div style="margin-top:8px"><a class="btn-wa" href="<?= e(wa_ticket_url($b, $config['currency'])) ?>" target="_blank" rel="noopener" title="Renvoyer le ticket de confirmation sur WhatsApp">🎟️ Ticket WhatsApp</a>
@@ -228,7 +228,7 @@ $waRefusal = $_SESSION['wa_refusal'] ?? null; unset($_SESSION['wa_refusal']);
       <td><?= e($m['phone']) ?></td><td><?= e($m['message']) ?></td><td><?= e($m['created_at']) ?></td>
       <td><form method="post"><?= csrf_field() ?><input type="hidden" name="form" value="message_delete">
         <input type="hidden" name="id" value="<?= (int)$m['id'] ?>">
-        <button title="Delete" onclick="return confirm('Delete this message?')">🗑️</button></form></td></tr>
+        <button title="Delete" onclick="return confirm('Supprimer ce message ?')">🗑️</button></form></td></tr>
     <?php endforeach; ?>
     <?php if (!$messages): ?><tr><td colspan="7">No messages yet.</td></tr><?php endif; ?>
   </table></div>
@@ -241,7 +241,7 @@ $waRefusal = $_SESSION['wa_refusal'] ?? null; unset($_SESSION['wa_refusal']);
     <label>Confirm new password<input name="confirm_password" type="password" required minlength="8" autocomplete="new-password"></label>
     <button class="btn btn-gold btn-lg" type="submit">Change password</button>
   </form>
-  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout" onclick="return confirm('متأكد بغيتي تخرج؟ / Tu es sûr de vouloir te déconnecter ?')">🚪 Déconnecter</a></div>
+  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout" onclick="return confirm('Tu es sûr de vouloir te déconnecter ?')">🚪 Déconnecter</a></div>
 <?php endif; ?>
 </main>
 </body></html>
