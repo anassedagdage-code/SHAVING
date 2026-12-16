@@ -120,7 +120,7 @@ $flash = get_flash();
 <header class="header">
   <a class="logo" href="index.php"><span class="logo-mark">✂</span> ANASS<span class="amp">&amp;</span>SALON</a>
   <nav><a href="index.php">← Back to site</a>
-  <?php if ($logged): ?><a class="btn-logout" href="admin.php?action=logout">🚪 Déconnecter</a><?php endif; ?></nav>
+</nav>
 </header>
 <div class="pole"></div>
 <main class="block">
@@ -136,7 +136,6 @@ $flash = get_flash();
   </form>
 <?php else: ?>
   <div class="section-head"><div class="eyebrow">Dashboard</div><h2>Bookings &amp; messages</h2></div>
-  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout">🚪 Déconnecter</a></div>
   <?php if ($flash): ?><div class="alert alert-<?= e($flash[0]) ?>"><?= e($flash[1]) ?></div><?php endif; ?>
   <div class="stats stats-admin">
     <div><b><?= $stats['total'] ?></b><span>total bookings</span></div>
@@ -188,7 +187,7 @@ $flash = get_flash();
     <label>Confirm new password<input name="confirm_password" type="password" required minlength="8" autocomplete="new-password"></label>
     <button class="btn btn-gold btn-lg" type="submit">Change password</button>
   </form>
-  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout">🚪 Déconnecter</a></div>
+  <div class="logout-bar"><a class="btn-logout" href="admin.php?action=logout" onclick="return confirm('متأكد بغيتي تخرج؟ / Tu es sûr de vouloir te déconnecter ?')">🚪 Déconnecter</a></div>
 <?php endif; ?>
 </main>
 </body></html>
