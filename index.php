@@ -1,0 +1,238 @@
+<?php
+require __DIR__ . '/includes/db.php';
+require __DIR__ . '/includes/functions.php';
+global $config;
+$pdo = db();
+$services = $pdo->query("SELECT * FROM services WHERE active=1 ORDER BY id")->fetchAll();
+$barbers  = $pdo->query("SELECT * FROM barbers WHERE active=1 ORDER BY id")->fetchAll();
+$errors = [];
+
+// ---------- Handle booking ----------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking') {
+    if (!csrf_check()) { $errors[] = 'Session expired, please try again.'; }
+    $name  = trim($_POST['name'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $sid   = (int)($_POST['service_id'] ?? 0);
+    $bid   = (int)($_POST['barber_id'] ?? 0) ?: null;
+    $date  = $_POST['date'] ?? '';
+    $time  = $_POST['time'] ?? '';
+
+    if (mb_strlen($name) < 3) $errors[] = 'Please enter your full name.';
+    if (!preg_match('/^[0-9+\s]{8,15}$/', $phone)) $errors[] = 'Please enter a valid phone number.';
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Invalid email address.';
+    $svc = null;
+    foreach ($services as $s) if ((int)$s['id'] === $sid) $svc = $s;
+    if (!$svc) $errors[] = 'Please choose a service.';
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d'))
+        $errors[] = 'Please choose a valid date (today or later).';
+    if (!in_array($time, $config['time_slots'], true)) $errors[] = 'Please choose a time slot.';
+
+    if (!$errors) {
+        // Capacity check: max chairs per slot (original site rule)
+        $st = $pdo->prepare("SELECT COUNT(*) FROM bookings
+            WHERE booking_date=? AND booking_time=? AND status!='cancelled'");
+        $st->execute([$date, $time]);
+        if ((int)$st->fetchColumn() >= $config['slot_capacity']) {
+            $errors[] = 'Sorry, this time slot is full. Please pick another one.';
+        } else {
+            $st = $pdo->prepare("INSERT INTO bookings
+                (customer_name,phone,email,service_id,barber_id,booking_date,booking_time)
+                VALUES (?,?,?,?,?,?,?)");
+            $st->execute([$name,$phone,$email,$sid,$bid,$date,$time]);
+            flash('success', "✅ Booking confirmed, $name! {$svc['name']} on $date at $time. We hold your chair for 15 minutes.");
+            header('Location: index.php#booking'); exit;
+        }
+    }
+}
+
+// ---------- Handle contact message ----------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'contact') {
+    if (!csrf_check()) { $errors[] = 'Session expired, please try again.'; }
+    $name = trim($_POST['c_name'] ?? ''); $email = trim($_POST['c_email'] ?? '');
+    $phone = trim($_POST['c_phone'] ?? ''); $msg = trim($_POST['c_message'] ?? '');
+    if (mb_strlen($name) < 3) $errors[] = 'Please enter your name.';
+    if (mb_strlen($msg) < 5) $errors[] = 'Please write a message.';
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Invalid email address.';
+    if (!$errors) {
+        $st = $pdo->prepare("INSERT INTO messages (name,email,phone,message) VALUES (?,?,?,?)");
+        $st->execute([$name,$email,$phone,$msg]);
+        flash('success', '✅ Message sent! We will reply as soon as possible.');
+        header('Location: index.php#contact'); exit;
+    }
+}
+$flash = get_flash();
+// Service photos (assets/images/<slug>.jpg)
+$service_img = function ($name) {
+    return 'assets/images/' . preg_replace('/[^a-z0-9]+/', '-', strtolower($name)) . '.jpg';
+};
+$today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?= e($config['site_name']) ?> — Barbershop & Online Booking</title>
+<meta name="description" content="Neighborhood barbershop: skin fade, classic taper, beard sculpt, hot towel shave. Book your chair online.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="header">
+  <a class="logo" href="#"><span class="logo-mark">✂</span> ANASS<span class="amp">&amp;</span>SALON</a>
+  <nav>
+    <a href="#services">Services</a><a href="#barbers">Barbers</a>
+    <a href="#gallery">Gallery</a><a href="#booking">Booking</a><a href="#contact">Contact</a>
+  </nav>
+  <a class="btn btn-gold btn-sm" href="#booking">Book now</a>
+</header>
+<div class="pole" aria-hidden="true"></div>
+
+<section class="hero">
+  <div class="hero-text reveal">
+    <div class="eyebrow">💈 Neighborhood barbershop</div>
+    <h1>Book your seat<br>before it's <span class="accent">gone.</span></h1>
+    <p>Three chairs, one queue. Pick your cut, grab an open slot, and fill in your
+       details — your seat is confirmed the moment you do.</p>
+    <div class="hero-ctas">
+      <a class="btn btn-gold" href="#booking">Start booking</a>
+      <a class="btn btn-ghost" href="#services">See services &amp; prices</a>
+    </div>
+    <div class="stats">
+      <div><b>3</b><span>chairs per slot</span></div>
+      <div><b>6</b><span>cuts on the menu</span></div>
+      <div><b>15 min</b><span>chair held for you</span></div>
+    </div>
+  </div>
+  <div class="hero-visual reveal">
+    <div class="hero-card">
+      <img class="hero-photo" src="assets/images/hero.jpg" alt="ANASS &amp; SALON barber illustration">
+      <div class="hero-card-body">
+        <div class="hero-card-title">FADE &amp; CO</div>
+        <div class="hero-card-sub">Sharp fades · Hot towels · Straight razor</div>
+        <div class="hero-badges"><span>Skin Fade</span><span>Beard Sculpt</span><span>Hot Towel</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="pole" aria-hidden="true"></div>
+
+<?php if ($flash): ?><div class="alert alert-<?= e($flash[0]) ?>"><?= e($flash[1]) ?></div><?php endif; ?>
+<?php foreach ($errors as $err): ?><div class="alert alert-error">⚠️ <?= e($err) ?></div><?php endforeach; ?>
+
+<section class="block" id="services">
+  <div class="section-head reveal">
+    <div class="eyebrow">Our menu</div><h2>Services &amp; prices</h2>
+    <p>Every service includes a straight-razor edge-up and a hot towel finish.</p>
+  </div>
+  <div class="grid">
+    <?php foreach ($services as $s): ?>
+    <article class="card service-card reveal">
+      <img class="card-photo" src="<?= e($service_img($s['name'])) ?>" alt="<?= e($s['name']) ?>" loading="lazy">
+      <h3><?= e($s['name']) ?></h3>
+      <p><?= e($s['description']) ?></p>
+      <div class="card-foot">
+        <span class="price"><?= (int)$s['price'] ?> <?= e($config['currency']) ?></span>
+        <span class="duration">⏱ <?= e($s['duration']) ?></span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="<?= (int)$s['id'] ?>">Book this cut</button>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+
+<section class="block alt" id="barbers">
+  <div class="section-head reveal">
+    <div class="eyebrow">The team</div><h2>Three chairs, three specialists</h2>
+  </div>
+  <div class="grid grid-3">
+    <?php foreach ($barbers as $i => $b): ?>
+    <article class="card barber reveal">
+      <div class="avatar"><?= ['💈','✂️','🪒'][$i % 3] ?></div>
+      <h3><?= e($b['name']) ?></h3><p><?= e($b['specialty']) ?></p>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+
+<section class="block" id="gallery">
+  <div class="section-head reveal">
+    <div class="eyebrow">Gallery</div><h2>Fresh from the chair</h2>
+  </div>
+  <div class="grid grid-3">
+    <?php foreach ($services as $s): ?>
+    <figure class="gallery-item reveal"><img class="gallery-photo" src="<?= e($service_img($s['name'])) ?>" alt="<?= e($s['name']) ?>" loading="lazy">
+      <figcaption><?= e($s['name']) ?> — <?= (int)$s['price'] ?> <?= e($config['currency']) ?></figcaption></figure>
+    <?php endforeach; ?>
+  </div>
+  <div class="testimonials">
+    <blockquote class="reveal">⭐⭐⭐⭐⭐ “Best skin fade in the neighborhood. Booking online took 30 seconds.”<cite>— Happy customer</cite></blockquote>
+    <blockquote class="reveal">⭐⭐⭐⭐⭐ “Hot towel shave like the old days. My chair was ready on time.”<cite>— Regular client</cite></blockquote>
+    <blockquote class="reveal">⭐⭐⭐⭐⭐ “Patient with my kid, clean cut, fair price.”<cite>— A dad</cite></blockquote>
+  </div>
+</section>
+
+<section class="block alt" id="booking">
+  <div class="section-head reveal">
+    <div class="eyebrow">Online booking</div><h2>Reserve your chair</h2>
+    <p>Each slot seats up to <?= (int)$config['slot_capacity'] ?> customers. Once a slot fills, it locks.</p>
+  </div>
+  <form class="form reveal" method="post" action="index.php#booking">
+    <?= csrf_field() ?><input type="hidden" name="form" value="booking">
+    <div class="form-grid">
+      <label>Full name *<input name="name" required placeholder="First and last name"></label>
+      <label>Phone *<input name="phone" type="tel" required placeholder="06 00 00 00 00"></label>
+      <label>Email<input name="email" type="email" placeholder="example@gmail.com"></label>
+      <label>Service *
+        <select name="service_id" id="serviceSelect" required>
+          <option value="">— Choose your cut —</option>
+          <?php foreach ($services as $s): ?>
+          <option value="<?= (int)$s['id'] ?>"><?= e($s['name']) ?> — <?= (int)$s['price'] ?> <?= e($config['currency']) ?> (<?= e($s['duration']) ?>)</option>
+          <?php endforeach; ?>
+        </select></label>
+      <label>Barber (optional)
+        <select name="barber_id"><option value="">— First available —</option>
+          <?php foreach ($barbers as $b): ?>
+          <option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option>
+          <?php endforeach; ?>
+        </select></label>
+      <label>Date *<input name="date" type="date" required min="<?= $today ?>" max="<?= $maxDate ?>"></label>
+      <label>Time *
+        <select name="time" required><option value="">— Choose a slot —</option>
+          <?php foreach ($config['time_slots'] as $t): ?><option><?= e($t) ?></option><?php endforeach; ?>
+        </select></label>
+    </div>
+    <button class="btn btn-gold btn-lg" type="submit">Confirm booking ✂️</button>
+  </form>
+</section>
+
+<section class="block" id="contact">
+  <div class="section-head reveal">
+    <div class="eyebrow">Contact</div><h2>Get in touch</h2>
+    <p>📞 <a href="tel:0689693383">06 89 69 33 83</a> ·
+       💬 <a href="https://wa.me/212689693383">WhatsApp</a> ·
+       ✉️ <a href="mailto:anassedagdague@gmail.com">anassedagdague@gmail.com</a></p>
+    <p>🕘 Open every day 09:00 – 21:00</p>
+  </div>
+  <form class="form reveal" method="post" action="index.php#contact">
+    <?= csrf_field() ?><input type="hidden" name="form" value="contact">
+    <div class="form-grid">
+      <label>Your name *<input name="c_name" required></label>
+      <label>Email<input name="c_email" type="email"></label>
+      <label>Phone<input name="c_phone" type="tel"></label>
+    </div>
+    <label class="full">Message *<textarea name="c_message" rows="4" required placeholder="Your question..."></textarea></label>
+    <button class="btn btn-gold" type="submit">Send message</button>
+  </form>
+</section>
+
+<footer>
+  <div class="logo">ANASS<span class="amp">&amp;</span>SALON</div>
+  <p>Thank you for visiting, and we wish you a great haircut. 💈</p>
+  <p class="muted"><a href="admin.php">Admin</a></p>
+</footer>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

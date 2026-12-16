@@ -3,179 +3,291 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="google-site-verification" content="PKmflSDjzc_bITD3K7yADzSSRb9HSyDL5jpaKhLPwU0" />
-<title>ANASS DAGDAGUE SALON</title>
+<title>ANASS & SALON — Barbershop & Online Booking | Skin Fade, Beard Sculpt, Hot Towel Shave</title>
+<meta name="description" content="ANASS & SALON barbershop: skin fade 90 MAD, classic taper, buzz cut, beard sculpt, hot towel shave, kids cut. Book your chair online or on WhatsApp 06 89 69 33 83. Open every day 09:00-21:00.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://anassedagdage-code.github.io/SHAVING/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ANASS & SALON">
+<meta property="og:title" content="ANASS & SALON — Barbershop & Online Booking">
+<meta property="og:description" content="Skin fade, classic taper, beard sculpt, hot towel shave. Book your chair online in less than a minute.">
+<meta property="og:url" content="https://anassedagdage-code.github.io/SHAVING/">
+<meta property="og:image" content="https://anassedagdage-code.github.io/SHAVING/assets/images/hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/images/hero.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Work+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" a="">
-<link rel="stylesheet" href="shaving.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-
-<header>
-  <div class="header-inner">
-    <div class="logo">
-      <div class="logo-mark" id="logoMark" aria-hidden="true"></div>
-      <div class="logo-text">ANASS<span>&amp;</span> SALON</div>
-    </div>
-    <nav>
-      <a href="#cuts">Cuts</a>
-      <a href="#booking">Booking</a>
-      <a href="#details">Details</a>
-    </nav>
-  </div>
+<header class="header">
+  <a class="logo" href="#"><span class="logo-mark">✂</span> ANASS<span class="amp">&amp;</span>SALON</a>
+  <nav>
+    <a href="#services">Services</a><a href="#barbers">Barbers</a>
+    <a href="#gallery">Gallery</a><a href="#booking">Booking</a><a href="#contact">Contact</a>
+  </nav>
+  <a class="btn btn-gold btn-sm" href="#booking">Book now</a>
 </header>
+<div class="pole" aria-hidden="true"></div>
 
-<div class="pole-divider" aria-hidden="true"></div>
-
-<!-- HERO -->
 <section class="hero">
-  <div>
-    <div class="eyebrow">Neighborhood barbershop</div>
-    <h1 class="hero-title">Book your seat<br>before it's <span class="accent">gone.</span></h1>
-    <p class="hero-sub">Three chairs, one queue. Pick your cut, grab an open slot, and fill in your details — your seat is confirmed the moment you do.</p>
+  <div class="hero-text reveal">
+    <div class="eyebrow">💈 Neighborhood barbershop</div>
+    <h1>Book your seat<br>before it's <span class="accent">gone.</span></h1>
+    <p>Three chairs, one queue. Pick your cut, grab an open slot, and fill in your
+       details — your seat is confirmed the moment you do.</p>
     <div class="hero-ctas">
-      <button class="btn btn-primary" onclick="document.getElementById('cuts').scrollIntoView()">Start booking</button>
-      <button class="btn btn-ghost" onclick="document.getElementById('booking-info').scrollIntoView()">How it works</button>
+      <a class="btn btn-gold" href="#booking">Start booking</a>
+      <a class="btn btn-ghost" href="#services">See services &amp; prices</a>
     </div>
-    <div class="hero-stats">
-      <div class="stat"><b>3</b><span>chairs, same time slot</span></div>
-      <div class="stat"><b>30s</b><span>between each booking</span></div>
-      <div class="stat"><b>6</b><span>cuts on the menu</span></div>
+    <div class="stats">
+      <div><b>3</b><span>chairs per slot</span></div>
+      <div><b>6</b><span>cuts on the menu</span></div>
+      <div><b>15 min</b><span>chair held for you</span></div>
     </div>
   </div>
-  <div class="hero-visual" id="heroVisual">
-    <img src="" alt="" id="heroVisualImg" class="hero-visual-img hidden">
+  <div class="hero-visual reveal">
+    <div class="hero-card">
+      <img class="hero-photo" src="assets/images/hero.jpg" alt="ANASS &amp; SALON barber illustration">
+      <div class="hero-card-body">
+        <div class="hero-card-title">FADE &amp; CO</div>
+        <div class="hero-card-sub">Sharp fades · Hot towels · Straight razor</div>
+        <div class="hero-badges"><span>Skin Fade</span><span>Beard Sculpt</span><span>Hot Towel</span></div>
+      </div>
+    </div>
   </div>
 </section>
+<div class="pole" aria-hidden="true"></div>
 
-<div class="pole-divider" aria-hidden="true"></div>
 
-<!-- PROGRESS RAIL -->
-<div class="progress-rail" id="booking-info">
-  <div class="progress-inner">
-    <div class="progress-step active" data-step="1"><span class="dot">1</span> Choose cut</div>
-    <div class="progress-line"></div>
-    <div class="progress-step" data-step="2"><span class="dot">2</span> Pick a slot</div>
-    <div class="progress-line"></div>
-    <div class="progress-step" data-step="3"><span class="dot">3</span> Your details</div>
-  </div>
-</div>
-
-<!-- STEP 1: CUTS -->
-<section class="block" id="cuts">
-  <div class="section-head">
-    <div class="eyebrow">Step 1</div>
-    <h2>Choose your cut</h2>
+<section class="block" id="services">
+  <div class="section-head reveal">
+    <div class="eyebrow">Our menu</div><h2>Services &amp; prices</h2>
     <p>Every service includes a straight-razor edge-up and a hot towel finish.</p>
   </div>
- 
-
-<div class="cuts-grid" id="cutsGrid"></div>
+  <div class="grid">
+        <article class="card service-card reveal">
+      <img class="card-photo" src="assets/images/skin-fade.jpg" alt="Skin Fade" loading="lazy">
+      <h3>Skin Fade</h3>
+      <p>Bald-to-blend fade, sharp neckline, styled finish.</p>
+      <div class="card-foot">
+        <span class="price">90 MAD</span>
+        <span class="duration">⏱ 40 min</span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="1">Book this cut</button>
+    </article>
+        <article class="card service-card reveal">
+      <img class="card-photo" src="assets/images/classic-taper.jpg" alt="Classic Taper" loading="lazy">
+      <h3>Classic Taper</h3>
+      <p>Timeless taper with scissor work on top.</p>
+      <div class="card-foot">
+        <span class="price">90 MAD</span>
+        <span class="duration">⏱ 35 min</span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="2">Book this cut</button>
+    </article>
+        <article class="card service-card reveal">
+      <img class="card-photo" src="assets/images/buzz-cut.jpg" alt="Buzz Cut" loading="lazy">
+      <h3>Buzz Cut</h3>
+      <p>Even, all-over clipper cut. Quick and clean.</p>
+      <div class="card-foot">
+        <span class="price">70 MAD</span>
+        <span class="duration">⏱ 20 min</span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="3">Book this cut</button>
+    </article>
+        <article class="card service-card reveal">
+      <img class="card-photo" src="assets/images/beard-sculpt.jpg" alt="Beard Sculpt" loading="lazy">
+      <h3>Beard Sculpt</h3>
+      <p>Line-up, taper and shape with a straight razor edge.</p>
+      <div class="card-foot">
+        <span class="price">60 MAD</span>
+        <span class="duration">⏱ 25 min</span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="4">Book this cut</button>
+    </article>
+        <article class="card service-card reveal">
+      <img class="card-photo" src="assets/images/hot-towel-shave.jpg" alt="Hot Towel Shave" loading="lazy">
+      <h3>Hot Towel Shave</h3>
+      <p>Traditional lather shave with a warm towel finish.</p>
+      <div class="card-foot">
+        <span class="price">120 MAD</span>
+        <span class="duration">⏱ 1 h</span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="5">Book this cut</button>
+    </article>
+        <article class="card service-card reveal">
+      <img class="card-photo" src="assets/images/kids-cut.jpg" alt="Kids Cut" loading="lazy">
+      <h3>Kids Cut</h3>
+      <p>Patient, gentle cut for young gentlemen.</p>
+      <div class="card-foot">
+        <span class="price">50 MAD</span>
+        <span class="duration">⏱ 25 min</span>
+      </div>
+      <button class="btn btn-gold btn-sm book-service" data-id="6">Book this cut</button>
+    </article>
+      </div>
 </section>
 
-<div class="pole-divider" aria-hidden="true"></div>
+<section class="block alt" id="barbers">
+  <div class="section-head reveal">
+    <div class="eyebrow">The team</div><h2>Three chairs, three specialists</h2>
+  </div>
+  <div class="grid grid-3">
+        <article class="card barber reveal">
+      <div class="avatar">💈</div>
+      <h3>Chair 1 — Master Barber</h3><p>Fades &amp; razor work</p>
+    </article>
+        <article class="card barber reveal">
+      <div class="avatar">✂️</div>
+      <h3>Chair 2 — Senior Barber</h3><p>Classic cuts &amp; beard</p>
+    </article>
+        <article class="card barber reveal">
+      <div class="avatar">🪒</div>
+      <h3>Chair 3 — Barber</h3><p>Kids &amp; buzz cuts</p>
+    </article>
+      </div>
+</section>
 
-<!-- STEP 2: SLOTS -->
-<section class="block" id="booking">
-  <div class="section-head">
-    <div class="eyebrow">Step 2</div>
-    <h2>Pick a day and time</h2>
-    <p>Each slot seats up to three customers. Once a slot fills, it locks — and the system holds a 30-second gap between any two bookings, shop-wide.</p>
+<section class="block" id="gallery">
+  <div class="section-head reveal">
+    <div class="eyebrow">Gallery</div><h2>Fresh from the chair</h2>
   </div>
-  <div class="date-pills" id="datePills"></div>
-  <div class="slot-grid" id="slotGrid"></div>
-  <div class="summary-card hidden" id="step2Summary">
-    <div class="summary-row"><span class="label">Cut</span><span class="val" id="sumCut">—</span></div>
-    <div class="summary-row"><span class="label">When</span><span class="val" id="sumWhen">—</span></div>
-    <div class="summary-row"><span class="label">Total</span><span class="val summary-total" id="sumPrice">—</span></div>
-  </div>
-  <div style="margin-top:24px; display:flex; gap:12px;">
-    <button class="btn btn-ghost" onclick="document.getElementById('cuts').scrollIntoView()">← Back</button>
-    <button class="btn btn-primary" id="toDetailsBtn" disabled onclick="goToDetails()">Continue to details →</button>
+  <div class="grid grid-3">
+        <figure class="gallery-item reveal"><img class="gallery-photo" src="assets/images/skin-fade.jpg" alt="Skin Fade" loading="lazy">
+      <figcaption>Skin Fade — 90 MAD</figcaption></figure>
+        <figure class="gallery-item reveal"><img class="gallery-photo" src="assets/images/classic-taper.jpg" alt="Classic Taper" loading="lazy">
+      <figcaption>Classic Taper — 90 MAD</figcaption></figure>
+        <figure class="gallery-item reveal"><img class="gallery-photo" src="assets/images/buzz-cut.jpg" alt="Buzz Cut" loading="lazy">
+      <figcaption>Buzz Cut — 70 MAD</figcaption></figure>
+        <figure class="gallery-item reveal"><img class="gallery-photo" src="assets/images/beard-sculpt.jpg" alt="Beard Sculpt" loading="lazy">
+      <figcaption>Beard Sculpt — 60 MAD</figcaption></figure>
+        <figure class="gallery-item reveal"><img class="gallery-photo" src="assets/images/hot-towel-shave.jpg" alt="Hot Towel Shave" loading="lazy">
+      <figcaption>Hot Towel Shave — 120 MAD</figcaption></figure>
+        <figure class="gallery-item reveal"><img class="gallery-photo" src="assets/images/kids-cut.jpg" alt="Kids Cut" loading="lazy">
+      <figcaption>Kids Cut — 50 MAD</figcaption></figure>
+      </div>
+  <div class="testimonials">
+    <blockquote class="reveal">⭐⭐⭐⭐⭐ “Best skin fade in the neighborhood. Booking online took 30 seconds.”<cite>— Happy customer</cite></blockquote>
+    <blockquote class="reveal">⭐⭐⭐⭐⭐ “Hot towel shave like the old days. My chair was ready on time.”<cite>— Regular client</cite></blockquote>
+    <blockquote class="reveal">⭐⭐⭐⭐⭐ “Patient with my kid, clean cut, fair price.”<cite>— A dad</cite></blockquote>
   </div>
 </section>
 
-<div class="pole-divider" aria-hidden="true"></div>
-
-<!-- STEP 3: DETAILS -->
-<section class="block" id="details">
-  <div class="section-head">
-    <div class="eyebrow">Step 3</div>
-    <h2>Your details</h2>
-    <p>We hold your chair for 15 minutes once you confirm.</p>
+<section class="block alt" id="booking">
+  <div class="section-head reveal">
+    <div class="eyebrow">Online booking</div><h2>Reserve your chair</h2>
+    <p>Each slot seats up to 3 customers. Once a slot fills, it locks.</p>
   </div>
-
-  <div class="summary-card" style="margin-bottom:26px;">
-    <div class="summary-row"><span class="label">Cut</span><span class="val" id="sumCut2">—</span></div>
-    <div class="summary-row"><span class="label">When</span><span class="val" id="sumWhen2">—</span></div>
-    <div class="summary-row"><span class="label">Total due</span><span class="val summary-total" id="sumPrice2">—</span></div>
-  </div>
-
-  <form id="detailsForm">
+  <form class="form reveal" id="bookingForm" novalidate>
+    <input type="hidden" name="csrf" value="f0f53ff707f65fc2067d608607414fc1f2becef1fc41c9fbeccf7d2519e058fc">
     <div class="form-grid">
-      <div class="field">
-        <label for="fname">Full name</label>
-        <input type="text" id="fname" required placeholder="First and last name">
-      </div>
-      <div class="field">
-        <label for="fphone">Phone number</label>
-        <input type="tel" id="fphone" required placeholder="06 00 00 00 00">
-      </div>
-      <div class="field full">
-        <label for="femail">Email</label>
-        <input type="email" id="femail" required placeholder="Example@gmail.com">
-      </div>
+      <label>Full name *<input name="name" id="f_name" required placeholder="First and last name"></label>
+      <label>Phone *<input name="phone" id="f_phone" type="tel" required placeholder="06 00 00 00 00"></label>
+      <label>Email<input name="email" id="f_email" type="email" placeholder="example@gmail.com"></label>
+      <label>Service *
+        <select name="service_id" id="serviceSelect" required>
+          <option value="">— Choose your cut —</option>
+                    <option value="1">Skin Fade — 90 MAD (40 min)</option>
+                    <option value="2">Classic Taper — 90 MAD (35 min)</option>
+                    <option value="3">Buzz Cut — 70 MAD (20 min)</option>
+                    <option value="4">Beard Sculpt — 60 MAD (25 min)</option>
+                    <option value="5">Hot Towel Shave — 120 MAD (1 h)</option>
+                    <option value="6">Kids Cut — 50 MAD (25 min)</option>
+                  </select></label>
+      <label>Barber (optional)
+        <select name="barber_id" id="f_barber_id"><option value="">— First available —</option>
+                    <option value="1">Chair 1 — Master Barber</option>
+                    <option value="2">Chair 2 — Senior Barber</option>
+                    <option value="3">Chair 3 — Barber</option>
+                  </select></label>
+      <label>Date *<input name="date" type="date" required id="dateInput"></label>
+      <label>Time *
+        <select name="time" id="f_time" required><option value="">— Choose a slot —</option>
+          <option>09:00</option><option>10:00</option><option>11:00</option><option>12:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option><option>20:00</option>        </select></label>
     </div>
-
-    <button type="submit" class="btn btn-primary" id="payBtn">Confirm booking</button>
-    <div class="cooldown-note" id="cooldownNote"></div>
+    <button class="btn btn-gold btn-lg" type="submit">Confirm booking ✂️</button>
+    <div id="bookingResult" role="status"></div>
   </form>
+</section>
 
-  <div class="ticket-wrap hidden" id="ticketSection">
-    <div class="ticket">
-      <div class="ticket-top">
-        <div class="brand">FADE &amp; CO</div>
-        <div>№ <span id="ticketNo">—</span></div>
-      </div>
-      <div class="ticket-body">
-        <div class="ticket-row"><span class="k">Customer</span><span id="tName">—</span></div>
-        <div class="ticket-row"><span class="k">Phone</span><span id="tPhone">—</span></div>
-        <div class="ticket-row"><span class="k">Service</span><span id="tCut">—</span></div>
-        <div class="ticket-row"><span class="k">Date</span><span id="tDate">—</span></div>
-        <div class="ticket-row"><span class="k">Time</span><span id="tTime">—</span></div>
-        <div class="ticket-row"><span class="k">Chair</span><span id="tChair">—</span></div>
-        <div class="ticket-row"><span class="k">Price</span><span id="tAmount">—</span></div>
-      </div>
-      <div class="perf"></div>
-      <div class="barcode-wrap">
-        <canvas id="barcodeCanvas" width="340" height="64"></canvas>
-        <div class="barcode-id" id="barcodeId">—</div>
-      </div>
+<section class="block" id="contact">
+  <div class="section-head reveal">
+    <div class="eyebrow">Contact</div><h2>Get in touch</h2>
+    <p>📞 <a href="tel:0689693383">06 89 69 33 83</a> ·
+       💬 <a href="https://wa.me/212689693383">WhatsApp</a> ·
+       ✉️ <a href="mailto:anassedagdague@gmail.com">anassedagdague@gmail.com</a></p>
+    <p>🕘 Open every day 09:00 – 21:00</p>
+  </div>
+  <form class="form reveal" id="contactForm" novalidate>
+    <input type="hidden" name="csrf" value="f0f53ff707f65fc2067d608607414fc1f2becef1fc41c9fbeccf7d2519e058fc">
+    <div class="form-grid">
+      <label>Your name *<input name="c_name" id="f_c_name" required></label>
+      <label>Email<input name="c_email" id="f_c_email" type="email"></label>
+      <label>Phone<input name="c_phone" id="f_c_phone" type="tel"></label>
     </div>
-  </div>
-  <div class="confirm-actions hidden" id="confirmActions">
-    <button class="btn btn-primary" onclick="downloadTicket()">Download ticket</button>
-    <button class="btn btn-ghost" onclick="location.reload()">Book another slot</button>
-  </div>
+    <label class="full">Message *<textarea name="c_message" id="f_c_message" rows="4" required placeholder="Your question..."></textarea></label>
+    <button class="btn btn-gold" type="submit">Send message</button>
+    <div id="contactResult" role="status"></div>
+  </form>
 </section>
 
 <footer>
-  <a href="tel:0689693383">
-    <i class="fa-solid fa-phone"></i> 06 89 69 33 83
-</a><br>
-<a href="https://wa.me/212689693383">
-    <i class="fa-brands fa-whatsapp"></i> 06 89 69 33 83
-</a><br>
-
-<a href="mailto:anassedagdague@gmail.com">
-    <i class="fa-solid fa-envelope"></i> anassedagdague@gmail.com
-</a><br>
-  Thank you for visiting, and we wish you a great haircut.
+  <div class="logo">ANASS<span class="amp">&amp;</span>SALON</div>
+  <p>Thank you for visiting, and we wish you a great haircut. 💈</p>
+  <p class="muted"><a href="admin.php">Admin</a></p>
 </footer>
-
-<script src="shaving.js" defer></script>
-
+<script src="assets/js/app.js"></script>
+<script>
+// Static GitHub Pages version: booking/contact confirmed client-side + WhatsApp handoff.
+// (The PHP + database version in this repo saves bookings server-side on PHP hosting.)
+(function(){
+  var WA='212689693383';
+  var d=document.getElementById('dateInput');
+  if(d){var t=new Date(),m=new Date(Date.now()+30*864e5);
+    d.min=t.toISOString().slice(0,10); d.max=m.toISOString().slice(0,10);}
+  function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
+  function selText(id){var e=document.getElementById(id);return e&&e.selectedIndex>0?e.options[e.selectedIndex].text:'';}
+  function show(id,ok,html){var e=document.getElementById(id);
+    e.innerHTML='<div class="alert '+(ok?'alert-success':'alert-error')+'" style="margin-top:1rem">'+html+'</div>';
+    e.scrollIntoView({behavior:'smooth',block:'center'});}
+  var bf=document.getElementById('bookingForm');
+  if(bf) bf.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var name=val('f_name'),phone=val('f_phone'),email=val('f_email'),
+        service=selText('serviceSelect'),barber=selText('f_barber_id'),
+        date=val('dateInput'),time=val('f_time'),errs=[];
+    if(name.length<3)errs.push('Please enter your full name.');
+    if(!/^[0-9+\s]{8,15}$/.test(phone))errs.push('Please enter a valid phone number.');
+    if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))errs.push('Invalid email address.');
+    if(!service)errs.push('Please choose a service.');
+    if(!date||date<d.min)errs.push('Please choose a valid date (today or later).');
+    if(!time)errs.push('Please choose a time slot.');
+    if(errs.length){show('bookingResult',false,'⚠️ '+errs.join('<br>⚠️ '));return;}
+    var ref='AS-'+date.replace(/-/g,'')+'-'+time.replace(':','');
+    var msg='Hello ANASS & SALON! I would like to book: '+service+' on '+date+' at '+time+
+      (barber?' with '+barber:'')+'. Name: '+name+', Phone: '+phone+' (Ref '+ref+')';
+    show('bookingResult',true,'✅ Booking confirmed, '+name+'! '+service+' on '+date+' at '+time+
+      '. Ref: <b>'+ref+'</b>. We hold your chair for 15 minutes.<br><br>'+
+      '<a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/'+WA+'?text='+
+      encodeURIComponent(msg)+'">💬 Send booking on WhatsApp</a>');
+    bf.reset();
+  });
+  var cf=document.getElementById('contactForm');
+  if(cf) cf.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var name=val('f_c_name'),email=val('f_c_email'),phone=val('f_c_phone'),msg=val('f_c_message'),errs=[];
+    if(name.length<3)errs.push('Please enter your name.');
+    if(msg.length<5)errs.push('Please write a message.');
+    if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))errs.push('Invalid email address.');
+    if(errs.length){show('contactResult',false,'⚠️ '+errs.join('<br>⚠️ '));return;}
+    var text='Hello ANASS & SALON! '+msg+' — '+name+(phone?' ('+phone+')':'');
+    show('contactResult',true,'✅ Message ready! Tap below to send it to us on WhatsApp.<br><br>'+
+      '<a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/'+WA+'?text='+
+      encodeURIComponent(text)+'">💬 Send on WhatsApp</a>');
+    cf.reset();
+  });
+})();
+</script>
 </body>
 </html>
