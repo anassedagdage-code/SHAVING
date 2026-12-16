@@ -46,6 +46,42 @@ function slot_availability(PDO $pdo, string $date, array $slots, int $capacity):
     return $out;
 }
 
+// Summarize slot availability into distinct day states so "full" is not
+// confused with "today's slots are simply over" (evening).
+// - day_full: at least one non-past slot exists AND every non-past slot is full
+// - day_over: no non-past slot remains (all slots are in the past)
+// - available_slots: number of slots still bookable (not full, not past)
+function availability_summary(array $slots): array {
+    $nonPast = 0; $available = 0;
+    foreach ($slots as $s) {
+        if ($s['past']) continue;
+        $nonPast++;
+        if (!$s['full']) $available++;
+    }
+    return [
+        'day_full'        => $nonPast > 0 && $available === 0,
+        'day_over'        => $nonPast === 0,
+        'available_slots' => $available,
+    ];
+}
+
+// Default date shown in the booking form: today, unless the last slot of
+// today has already passed (Africa/Casablanca), then tomorrow — so evening
+// visitors see tomorrow's availability instead of a "full/past" today.
+function default_booking_date(array $timeSlots, ?DateTimeImmutable $now = null): string {
+    $tz = new DateTimeZone('Africa/Casablanca');
+    $now = $now ?? new DateTimeImmutable('now', $tz);
+    $now = $now->setTimezone($tz);
+    $last = end($timeSlots);
+    if ($last !== false) {
+        $lastDt = DateTimeImmutable::createFromFormat('Y-m-d H:i', $now->format('Y-m-d') . ' ' . $last, $tz);
+        if ($lastDt !== false && $now > $lastDt) {
+            return $now->modify('+1 day')->format('Y-m-d');
+        }
+    }
+    return $now->format('Y-m-d');
+}
+
 // ---- Booking ticket / WhatsApp helpers ----
 // Normalize a Moroccan phone number to WhatsApp international format (digits only).
 function wa_phone(string $phone): string {
@@ -65,7 +101,7 @@ function ticket_message(array $b, string $currency = 'MAD'): string {
         'Bonjour ' . $b['customer_name'] . ', votre rendez-vous est confirmé ✅',
         '✂️ Service: ' . $b['service'],
     ];
-    if (!empty($b['barber'])) $lines[] = '💈 Barber: ' . $b['barber'];
+    if (!empty($b['barber'])) $lines[] = '💈 Barbier : ' . $b['barber'];
     $lines[] = '📅 Date: ' . $b['booking_date'] . ' à ' . $b['booking_time'];
     $lines[] = '💰 Prix: ' . (int)$b['price'] . ' ' . $currency;
     $lines[] = '🔖 Référence: #' . (int)$b['id'];
