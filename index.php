@@ -3,6 +3,32 @@ require __DIR__ . '/includes/db.php';
 require __DIR__ . '/includes/functions.php';
 global $config;
 $pdo = db();
+
+// ---------- Availability JSON endpoint ----------
+// GET index.php?availability=YYYY-MM-DD
+// -> {"date":..., "capacity":3, "day_full":bool,
+//     "slots":{"09:00":{"booked":n,"remaining":n,"full":bool,"past":bool}, ...}}
+if (isset($_GET['availability'])) {
+    $date = (string)$_GET['availability'];
+    header('Content-Type: application/json; charset=utf-8');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+        || !DateTimeImmutable::createFromFormat('Y-m-d', $date)) {
+        http_response_code(400);
+        echo json_encode(['error' => 'invalid date']);
+        exit;
+    }
+    $slots = slot_availability($pdo, $date, $config['time_slots'], (int)$config['slot_capacity']);
+    $dayFull = true;
+    foreach ($slots as $s) if (!$s['full'] && !$s['past']) { $dayFull = false; break; }
+    echo json_encode([
+        'date'     => $date,
+        'capacity' => (int)$config['slot_capacity'],
+        'day_full' => $dayFull,
+        'slots'    => $slots,
+    ]);
+    exit;
+}
+
 $services = $pdo->query("SELECT * FROM services WHERE active=1 ORDER BY id")->fetchAll();
 $barbers  = $pdo->query("SELECT * FROM barbers WHERE active=1 ORDER BY id")->fetchAll();
 $errors = [];
@@ -24,9 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
     $svc = null;
     foreach ($services as $s) if ((int)$s['id'] === $sid) $svc = $s;
     if (!$svc) $errors[] = 'Please choose a service.';
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d'))
+    $tz = new DateTimeZone('Africa/Casablanca');
+    $todayCasa = (new DateTimeImmutable('now', $tz))->format('Y-m-d');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $todayCasa)
         $errors[] = 'Please choose a valid date (today or later).';
-    if (!in_array($time, $config['time_slots'], true)) $errors[] = 'Please choose a time slot.';
+    if (!in_array($time, $config['time_slots'], true)) {
+        $errors[] = 'Please choose a time slot.';
+    } elseif (!$errors || $date >= $todayCasa) {
+        $slotDt = DateTimeImmutable::createFromFormat('Y-m-d H:i', "$date $time", $tz);
+        if ($slotDt && $slotDt <= new DateTimeImmutable('now', $tz))
+            $errors[] = '🚫 Had sa3a dazet / Cette heure est déjà passée — khtar sa3a akhra.';
+    }
 
     if (!$errors) {
         // Capacity check: max chairs per slot (original site rule)
@@ -34,12 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
             WHERE booking_date=? AND booking_time=? AND status!='cancelled'");
         $st->execute([$date, $time]);
         if ((int)$st->fetchColumn() >= $config['slot_capacity']) {
-            $errors[] = 'Sorry, this time slot is full. Please pick another one.';
+            $errors[] = "🚫 Had sa3a 3amra / Ce créneau ($time) est complet — khtar sa3a akhra, choisissez une autre heure.";
         } else {
+            $token = bin2hex(random_bytes(16));
             $st = $pdo->prepare("INSERT INTO bookings
-                (customer_name,phone,email,service_id,barber_id,booking_date,booking_time)
-                VALUES (?,?,?,?,?,?,?)");
-            $st->execute([$name,$phone,$email,$sid,$bid,$date,$time]);
+                (customer_name,phone,email,service_id,barber_id,booking_date,booking_time,token)
+                VALUES (?,?,?,?,?,?,?,?)");
+            $st->execute([$name,$phone,$email,$sid,$bid,$date,$time,$token]);
             $barberName = null;
             foreach ($barbers as $b) if ($bid && (int)$b['id'] === $bid) $barberName = $b['name'];
             // Confirmation ticket shown to the client right after booking (status: pending)
@@ -47,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
                 'id' => (int)$pdo->lastInsertId(), 'customer_name' => $name,
                 'service' => $svc['name'], 'barber' => $barberName,
                 'booking_date' => $date, 'booking_time' => $time,
-                'price' => (int)$svc['price'],
+                'price' => (int)$svc['price'], 'token' => $token,
             ];
             flash('success', "✅ Merci $name ! Votre réservation a bien été reçue. Voici votre ticket — le salon va la confirmer, et vous recevrez le ticket de confirmation sur WhatsApp.");
             header('Location: index.php#ticket'); exit;
@@ -76,7 +111,9 @@ $ticket = $_SESSION['ticket'] ?? null; unset($_SESSION['ticket']);
 $service_img = function ($name) {
     return 'assets/images/' . preg_replace('/[^a-z0-9]+/', '-', strtolower($name)) . '.jpg';
 };
-$today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
+$tzCasa = new DateTimeZone('Africa/Casablanca');
+$today = (new DateTimeImmutable('now', $tzCasa))->format('Y-m-d');
+$maxDate = (new DateTimeImmutable('now', $tzCasa))->modify('+30 days')->format('Y-m-d');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -100,6 +137,11 @@ $today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
 .ticket-row span{color:#b9bdc9}.ticket-row b{text-align:right}
 .ticket-status{text-align:center;margin-top:16px;font-weight:800;color:var(--gold2,#f5d07a)}
 .ticket-note{text-align:center;color:#b9bdc9;font-size:.92rem;margin-top:8px}
+/* Slot availability */
+.availability-msg{display:none;margin:14px 0;padding:14px 16px;border-radius:12px;font-weight:700;text-align:center}
+.availability-msg.show{display:block}
+.availability-msg.full{background:rgba(220,60,60,.14);border:1px solid rgba(220,60,60,.55);color:#ff9a9a}
+.availability-msg.ok{background:rgba(80,200,120,.12);border:1px solid rgba(80,200,120,.45);color:#9fe6b8}
 </style>
 </head>
 <body>
@@ -217,6 +259,9 @@ $today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
     <div class="ticket-row"><span>💰 Prix</span><b><?= (int)$ticket['price'] ?> <?= e($config['currency']) ?></b></div>
     <div class="ticket-status">⏳ En attente de confirmation / Pending confirmation</div>
     <p class="ticket-note">Le salon va confirmer votre rendez-vous et vous envoyer le ticket de confirmation sur WhatsApp. Merci ! 💈</p>
+    <?php if (!empty($ticket['token'])): ?>
+    <div style="text-align:center;margin-top:16px"><a class="btn btn-gold btn-lg" href="ticket.php?id=<?= (int)$ticket['id'] ?>&amp;t=<?= e($ticket['token']) ?>">⬇️ Télécharger mon ticket</a></div>
+    <?php endif; ?>
   </div>
   <?php endif; ?>
   <form class="form reveal" method="post" action="index.php#booking">
@@ -238,13 +283,15 @@ $today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
           <option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option>
           <?php endforeach; ?>
         </select></label>
-      <label>Date *<input name="date" type="date" required min="<?= $today ?>" max="<?= $maxDate ?>"></label>
+      <label>Date *<input name="date" id="bookingDate" type="date" required
+             value="<?= $today ?>" min="<?= $today ?>" max="<?= $maxDate ?>"></label>
       <label>Time *
-        <select name="time" required><option value="">— Choose a slot —</option>
-          <?php foreach ($config['time_slots'] as $t): ?><option><?= e($t) ?></option><?php endforeach; ?>
+        <select name="time" id="timeSelect" required><option value="">— Choose a slot —</option>
+          <?php foreach ($config['time_slots'] as $t): ?><option value="<?= e($t) ?>"><?= e($t) ?></option><?php endforeach; ?>
         </select></label>
     </div>
-    <button class="btn btn-gold btn-lg" type="submit">Confirm booking ✂️</button>
+    <div class="availability-msg" id="availabilityMsg" role="status"></div>
+    <button class="btn btn-gold btn-lg" type="submit" id="bookingSubmit">Confirm booking ✂️</button>
   </form>
 </section>
 
@@ -274,5 +321,60 @@ $today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
   <p class="muted"><a href="admin.php">Admin</a></p>
 </footer>
 <script src="assets/js/app.js"></script>
+<script>
+// Slot availability: full ("3amra") / past slots are disabled for the chosen date.
+(function () {
+  var dateInput = document.getElementById('bookingDate');
+  var timeSelect = document.getElementById('timeSelect');
+  var msg = document.getElementById('availabilityMsg');
+  var submit = document.getElementById('bookingSubmit');
+  if (!dateInput || !timeSelect) return;
+
+  function render(data) {
+    var previous = timeSelect.value;
+    var anyAvailable = false;
+    Array.prototype.forEach.call(timeSelect.options, function (opt) {
+      if (!opt.value) return;
+      var s = data.slots[opt.value];
+      if (!s) return;
+      if (s.past) {
+        opt.disabled = true;
+        opt.textContent = opt.value + ' — Passée / dazet 🚫';
+      } else if (s.full) {
+        opt.disabled = true;
+        opt.textContent = opt.value + ' — Complet / 3amra 🚫';
+      } else {
+        opt.disabled = false;
+        anyAvailable = true;
+        opt.textContent = opt.value + ' — ' + s.remaining
+          + (s.remaining === 1 ? ' place' : ' places');
+      }
+    });
+    // Keep the chosen slot if it is still available, else reset.
+    var prevOpt = timeSelect.querySelector('option[value="' + previous + '"]');
+    timeSelect.value = (prevOpt && !prevOpt.disabled) ? previous : '';
+    if (!anyAvailable || data.day_full) {
+      msg.className = 'availability-msg show full';
+      msg.textContent = '🚫 Had nhar 3amer / Ce jour est complet — choisissez un autre jour.';
+      submit.disabled = true;
+    } else {
+      msg.className = 'availability-msg show ok';
+      msg.textContent = '✅ Kaynin places f had nhar / Il reste des places ce jour-là.';
+      submit.disabled = false;
+    }
+  }
+
+  function refresh() {
+    if (!dateInput.value) return;
+    fetch('index.php?availability=' + encodeURIComponent(dateInput.value),
+          { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(render)
+      .catch(function () { /* server-side check still protects the booking */ });
+  }
+  dateInput.addEventListener('change', refresh);
+  refresh();
+})();
+</script>
 </body>
 </html>

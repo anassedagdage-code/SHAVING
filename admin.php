@@ -33,6 +33,7 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
                     LEFT JOIN barbers br ON br.id=b.barber_id WHERE b.id=?");
                 $st->execute([$id]);
                 if ($bk = $st->fetch()) {
+                    $bk['token'] = ensure_booking_token($pdo, $bk);
                     $_SESSION['wa_ticket'] = [
                         'url'  => wa_ticket_url($bk, $config['currency']),
                         'name' => $bk['customer_name'],
@@ -116,6 +117,8 @@ if ($logged) {
         FROM bookings b JOIN services s ON s.id=b.service_id
         LEFT JOIN barbers br ON br.id=b.barber_id
         ORDER BY b.booking_date DESC, b.booking_time DESC")->fetchAll();
+    foreach ($bookings as &$bkRow) $bkRow['token'] = ensure_booking_token($pdo, $bkRow);
+    unset($bkRow);
     $messages = $pdo->query("SELECT * FROM messages ORDER BY id DESC")->fetchAll();
     $stats = [
         'total'    => (int)$pdo->query("SELECT COUNT(*) FROM bookings")->fetchColumn(),
@@ -206,7 +209,8 @@ $waRefusal = $_SESSION['wa_refusal'] ?? null; unset($_SESSION['wa_refusal']);
         <button name="act" value="delete" title="Delete" onclick="return confirm('Delete this booking?')">🗑️</button>
       </form>
       <?php if ($b['status'] === 'confirmed'): ?>
-      <div style="margin-top:8px"><a class="btn-wa" href="<?= e(wa_ticket_url($b, $config['currency'])) ?>" target="_blank" rel="noopener" title="Renvoyer le ticket de confirmation sur WhatsApp">🎟️ Ticket WhatsApp</a></div>
+      <div style="margin-top:8px"><a class="btn-wa" href="<?= e(wa_ticket_url($b, $config['currency'])) ?>" target="_blank" rel="noopener" title="Renvoyer le ticket de confirmation sur WhatsApp">🎟️ Ticket WhatsApp</a>
+      <a class="btn-wa" style="background:linear-gradient(135deg,#e8b64c,#b8860b);margin-top:6px" href="ticket.php?id=<?= (int)$b['id'] ?>&amp;t=<?= e($b['token'] ?? '') ?>" target="_blank" rel="noopener" title="Voir / télécharger le ticket">🎟️ Ticket</a></div>
       <?php elseif ($b['status'] === 'cancelled'): ?>
       <div style="margin-top:8px"><a class="btn-wa btn-wa-refusal" href="<?= e(wa_refusal_url($b)) ?>" target="_blank" rel="noopener" title="Renvoyer le message de refus sur WhatsApp">🚫 Refus WhatsApp</a></div>
       <?php endif; ?>
