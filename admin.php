@@ -35,6 +35,52 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
     header('Location: admin.php'); exit;
 }
 
+// Change admin password (owner sets his own; hash stored in config.php)
+if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'change_password') {
+    if (!csrf_check()) {
+        flash('error', 'Security token expired. Please try again.');
+    } else {
+        $current = (string)($_POST['current_password'] ?? '');
+        $new     = (string)($_POST['new_password'] ?? '');
+        $confirm = (string)($_POST['confirm_password'] ?? '');
+        if (!password_verify($current, $config['admin_hash'])) {
+            flash('error', 'Current password is wrong.');
+        } elseif (strlen($new) < 8) {
+            flash('error', 'New password must be at least 8 characters.');
+        } elseif (!hash_equals($new, $confirm)) {
+            flash('error', 'New password and confirmation do not match.');
+        } elseif (hash_equals($new, $current)) {
+            flash('error', 'New password must be different from the current one.');
+        } else {
+            $configFile = __DIR__ . '/config.php';
+            $contents = @file_get_contents($configFile);
+            $newHash  = password_hash($new, PASSWORD_DEFAULT);
+            $updated  = $contents === false ? null : preg_replace_callback(
+                "/('admin_hash'\s*=>\s*')[^']*(')/",
+                static fn($m) => $m[1] . $newHash . $m[2],
+                $contents,
+                1,
+                $replacements
+            );
+            if ($updated === null || empty($replacements)) {
+                flash('error', 'Could not update config.php (admin_hash not found). Password unchanged.');
+            } elseif (!is_writable($configFile)) {
+                flash('error', 'config.php is not writable on the server. Password unchanged — make config.php writable or ask your host.');
+            } else {
+                $tmp = $configFile . '.tmp-' . bin2hex(random_bytes(4));
+                if (@file_put_contents($tmp, $updated, LOCK_EX) !== false && @rename($tmp, $configFile)) {
+                    if (function_exists('opcache_invalidate')) @opcache_invalidate($configFile, true);
+                    flash('success', '✅ Password changed. Use your new password next time you log in.');
+                } else {
+                    @unlink($tmp);
+                    flash('error', 'Could not write config.php. Password unchanged.');
+                }
+            }
+        }
+    }
+    header('Location: admin.php#change-password'); exit;
+}
+
 $bookings = $messages = []; $stats = [];
 if ($logged) {
     $bookings = $pdo->query("SELECT b.*, s.name AS service, s.price, br.name AS barber
@@ -117,6 +163,15 @@ $flash = get_flash();
     <?php endforeach; ?>
     <?php if (!$messages): ?><tr><td colspan="7">No messages yet.</td></tr><?php endif; ?>
   </table></div>
+
+  <h3 class="admin-h" id="change-password">🔐 Change password</h3>
+  <form class="form form-narrow" method="post" autocomplete="off">
+    <?= csrf_field() ?><input type="hidden" name="form" value="change_password">
+    <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+    <label>New password (min. 8 characters)<input name="new_password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label>Confirm new password<input name="confirm_password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <button class="btn btn-gold btn-lg" type="submit">Change password</button>
+  </form>
 <?php endif; ?>
 </main>
 </body></html>
