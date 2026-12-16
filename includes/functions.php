@@ -20,6 +20,32 @@ function get_flash(): ?array {
     $f = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); return $f;
 }
 
+// ---- Slot availability (chairs per date+time) ----
+// Returns [ 'HH:MM' => ['booked'=>n,'remaining'=>n,'full'=>bool,'past'=>bool], ... ]
+// Cancelled bookings do not take a chair. Past slots (today, time already gone
+// in Africa/Casablanca) are marked so the form can disable them.
+function slot_availability(PDO $pdo, string $date, array $slots, int $capacity): array {
+    $st = $pdo->prepare("SELECT booking_time, COUNT(*) AS n FROM bookings
+        WHERE booking_date=? AND status!='cancelled' GROUP BY booking_time");
+    $st->execute([$date]);
+    $booked = [];
+    foreach ($st->fetchAll() as $r) $booked[$r['booking_time']] = (int)$r['n'];
+    $tz = new DateTimeZone('Africa/Casablanca');
+    $now = new DateTimeImmutable('now', $tz);
+    $out = [];
+    foreach ($slots as $t) {
+        $n = $booked[$t] ?? 0;
+        $slotDt = DateTimeImmutable::createFromFormat('Y-m-d H:i', "$date $t", $tz);
+        $out[$t] = [
+            'booked'    => $n,
+            'remaining' => max(0, $capacity - $n),
+            'full'      => $n >= $capacity,
+            'past'      => $slotDt !== false && $slotDt <= $now,
+        ];
+    }
+    return $out;
+}
+
 // ---- Booking ticket / WhatsApp helpers ----
 // Normalize a Moroccan phone number to WhatsApp international format (digits only).
 function wa_phone(string $phone): string {
@@ -43,6 +69,7 @@ function ticket_message(array $b, string $currency = 'MAD'): string {
     $lines[] = '📅 Date: ' . $b['booking_date'] . ' à ' . $b['booking_time'];
     $lines[] = '💰 Prix: ' . (int)$b['price'] . ' ' . $currency;
     $lines[] = '🔖 Référence: #' . (int)$b['id'];
+    if (!empty($b['token'])) $lines[] = '🎟️ Téléchargez votre ticket: ' . ticket_url($b);
     $lines[] = 'Merci et à bientôt !';
     return implode("\n", $lines);
 }
@@ -50,6 +77,20 @@ function ticket_message(array $b, string $currency = 'MAD'): string {
 function wa_ticket_url(array $b, string $currency = 'MAD'): string {
     return 'https://wa.me/' . wa_phone((string)$b['phone'])
         . '?text=' . rawurlencode(ticket_message($b, $currency));
+}
+
+// Absolute URL of the downloadable ticket page (secure token link).
+function ticket_url(array $b): string {
+    global $config;
+    $base = rtrim($config['site_url'] ?? 'https://anass-salon.infinityfreeapp.com', '/');
+    return $base . '/ticket.php?id=' . (int)$b['id'] . '&t=' . rawurlencode((string)($b['token'] ?? ''));
+}
+// Generate + store a ticket token for a booking that doesn't have one yet (lazy backfill).
+function ensure_booking_token(PDO $pdo, array $b): string {
+    if (!empty($b['token'])) return (string)$b['token'];
+    $token = bin2hex(random_bytes(16));
+    $pdo->prepare("UPDATE bookings SET token=? WHERE id=?")->execute([$token, (int)$b['id']]);
+    return $token;
 }
 
 // Refusal message sent to the client on WhatsApp when admin cancels/refuses.

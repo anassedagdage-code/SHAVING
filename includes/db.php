@@ -30,7 +30,10 @@ function init_schema(PDO $pdo): void {
         service_id INTEGER NOT NULL REFERENCES services(id),
         barber_id INTEGER REFERENCES barbers(id),
         booking_date TEXT NOT NULL, booking_time TEXT NOT NULL,
-        status TEXT DEFAULT 'pending', created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+        status TEXT DEFAULT 'pending', token TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+    // Migration: ticket token column for existing databases
+    $cols = array_column($pdo->query("PRAGMA table_info(bookings)")->fetchAll(), 'name');
+    if (!in_array('token', $cols, true)) $pdo->exec("ALTER TABLE bookings ADD COLUMN token TEXT");
     $pdo->exec("CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL, email TEXT, phone TEXT, message TEXT NOT NULL,
