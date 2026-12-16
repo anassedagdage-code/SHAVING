@@ -40,8 +40,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'booking
                 (customer_name,phone,email,service_id,barber_id,booking_date,booking_time)
                 VALUES (?,?,?,?,?,?,?)");
             $st->execute([$name,$phone,$email,$sid,$bid,$date,$time]);
-            flash('success', "✅ Booking confirmed, $name! {$svc['name']} on $date at $time. We hold your chair for 15 minutes.");
-            header('Location: index.php#booking'); exit;
+            $barberName = null;
+            foreach ($barbers as $b) if ($bid && (int)$b['id'] === $bid) $barberName = $b['name'];
+            // Confirmation ticket shown to the client right after booking (status: pending)
+            $_SESSION['ticket'] = [
+                'id' => (int)$pdo->lastInsertId(), 'customer_name' => $name,
+                'service' => $svc['name'], 'barber' => $barberName,
+                'booking_date' => $date, 'booking_time' => $time,
+                'price' => (int)$svc['price'],
+            ];
+            flash('success', "✅ Merci $name ! Votre réservation a bien été reçue. Voici votre ticket — le salon va la confirmer, et vous recevrez le ticket de confirmation sur WhatsApp.");
+            header('Location: index.php#ticket'); exit;
         }
     }
 }
@@ -62,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'contact
     }
 }
 $flash = get_flash();
+$ticket = $_SESSION['ticket'] ?? null; unset($_SESSION['ticket']);
 // Service photos (assets/images/<slug>.jpg)
 $service_img = function ($name) {
     return 'assets/images/' . preg_replace('/[^a-z0-9]+/', '-', strtolower($name)) . '.jpg';
@@ -78,6 +88,19 @@ $today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
+<style>
+/* Booking confirmation ticket (shown right after the client books) */
+.ticket{max-width:560px;margin:26px auto;background:linear-gradient(160deg,#1c1f28,#14161d);
+  border:2px dashed var(--gold,#e8b64c);border-radius:18px;padding:26px 28px;text-align:left;
+  box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.ticket-head{text-align:center;border-bottom:1px dashed rgba(232,182,76,.45);padding-bottom:14px;margin-bottom:16px}
+.ticket-head .t-salon{font-family:Anton,sans-serif;font-size:1.5rem;letter-spacing:1px;color:var(--gold,#e8b64c)}
+.ticket-head .t-title{font-weight:700;margin-top:4px}
+.ticket-row{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px dotted rgba(255,255,255,.12)}
+.ticket-row span{color:#b9bdc9}.ticket-row b{text-align:right}
+.ticket-status{text-align:center;margin-top:16px;font-weight:800;color:var(--gold2,#f5d07a)}
+.ticket-note{text-align:center;color:#b9bdc9;font-size:.92rem;margin-top:8px}
+</style>
 </head>
 <body>
 <header class="header">
@@ -179,6 +202,23 @@ $today = date('Y-m-d'); $maxDate = date('Y-m-d', strtotime('+30 days'));
     <div class="eyebrow">Online booking</div><h2>Reserve your chair</h2>
     <p>Each slot seats up to <?= (int)$config['slot_capacity'] ?> customers. Once a slot fills, it locks.</p>
   </div>
+  <?php if ($ticket): ?>
+  <div class="ticket" id="ticket">
+    <div class="ticket-head">
+      <div class="t-salon">🎟️ ANASS &amp; SALON</div>
+      <div class="t-title">Ticket de réservation / Booking ticket</div>
+    </div>
+    <div class="ticket-row"><span>🔖 Référence</span><b>#<?= (int)$ticket['id'] ?></b></div>
+    <div class="ticket-row"><span>👤 Nom</span><b><?= e($ticket['customer_name']) ?></b></div>
+    <div class="ticket-row"><span>✂️ Service</span><b><?= e($ticket['service']) ?></b></div>
+    <?php if (!empty($ticket['barber'])): ?><div class="ticket-row"><span>💈 Barber</span><b><?= e($ticket['barber']) ?></b></div><?php endif; ?>
+    <div class="ticket-row"><span>📅 Date</span><b><?= e($ticket['booking_date']) ?></b></div>
+    <div class="ticket-row"><span>🕘 Heure</span><b><?= e($ticket['booking_time']) ?></b></div>
+    <div class="ticket-row"><span>💰 Prix</span><b><?= (int)$ticket['price'] ?> <?= e($config['currency']) ?></b></div>
+    <div class="ticket-status">⏳ En attente de confirmation / Pending confirmation</div>
+    <p class="ticket-note">Le salon va confirmer votre rendez-vous et vous envoyer le ticket de confirmation sur WhatsApp. Merci ! 💈</p>
+  </div>
+  <?php endif; ?>
   <form class="form reveal" method="post" action="index.php#booking">
     <?= csrf_field() ?><input type="hidden" name="form" value="booking">
     <div class="form-grid">

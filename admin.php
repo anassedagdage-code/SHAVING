@@ -23,10 +23,39 @@ if ($logged && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') =
         $id = (int)$_POST['id']; $act = $_POST['act'] ?? '';
         if ($act === 'delete') {
             $pdo->prepare("DELETE FROM bookings WHERE id=?")->execute([$id]);
+            flash('success', 'Booking deleted.');
         } elseif (in_array($act, ['confirmed','cancelled','pending'], true)) {
             $pdo->prepare("UPDATE bookings SET status=? WHERE id=?")->execute([$act, $id]);
+            if ($act === 'confirmed') {
+                // Offer the WhatsApp confirmation ticket for this client right away
+                $st = $pdo->prepare("SELECT b.*, s.name AS service, s.price, br.name AS barber
+                    FROM bookings b JOIN services s ON s.id=b.service_id
+                    LEFT JOIN barbers br ON br.id=b.barber_id WHERE b.id=?");
+                $st->execute([$id]);
+                if ($bk = $st->fetch()) {
+                    $_SESSION['wa_ticket'] = [
+                        'url'  => wa_ticket_url($bk, $config['currency']),
+                        'name' => $bk['customer_name'],
+                    ];
+                }
+                flash('success', '✅ Booking confirmed! Envoyez le ticket de confirmation au client sur WhatsApp 👇');
+            } elseif ($act === 'cancelled') {
+                // Offer the WhatsApp refusal message for this client right away
+                $st = $pdo->prepare("SELECT b.*, s.name AS service, s.price, br.name AS barber
+                    FROM bookings b JOIN services s ON s.id=b.service_id
+                    LEFT JOIN barbers br ON br.id=b.barber_id WHERE b.id=?");
+                $st->execute([$id]);
+                if ($bk = $st->fetch()) {
+                    $_SESSION['wa_refusal'] = [
+                        'url'  => wa_refusal_url($bk),
+                        'name' => $bk['customer_name'],
+                    ];
+                }
+                flash('success', '🚫 Booking refusé. Envoyez le message de refus au client sur WhatsApp 👇');
+            } else {
+                flash('success', 'Booking updated.');
+            }
         }
-        flash('success', 'Booking updated.');
     }
     header('Location: admin.php'); exit;
 }
@@ -96,6 +125,8 @@ if ($logged) {
     ];
 }
 $flash = get_flash();
+$waTicket = $_SESSION['wa_ticket'] ?? null; unset($_SESSION['wa_ticket']);
+$waRefusal = $_SESSION['wa_refusal'] ?? null; unset($_SESSION['wa_refusal']);
 ?>
 <!DOCTYPE html>
 <html lang="en"><head>
@@ -108,6 +139,13 @@ $flash = get_flash();
   font-weight:800;text-decoration:none;border:2px solid var(--gold,#e8b64c);border-radius:999px;
   padding:10px 20px;font-size:1rem;line-height:1.2;box-shadow:0 6px 18px rgba(185,28,28,.45)}
 .btn-logout:hover{filter:brightness(1.12)}
+.btn-wa{display:inline-block;background:linear-gradient(135deg,#25d366,#128c4a);color:#fff!important;
+  font-weight:800;text-decoration:none;border-radius:999px;padding:8px 16px;font-size:.92rem;line-height:1.2;
+  box-shadow:0 6px 18px rgba(18,140,74,.45);white-space:nowrap}
+.btn-wa:hover{filter:brightness(1.1)}
+.btn-wa-lg{padding:15px 30px;font-size:1.1rem}
+.btn-wa-refusal{background:linear-gradient(135deg,#e05252,#b91c1c);box-shadow:0 6px 18px rgba(185,28,28,.45)}
+.wa-ticket-bar{display:flex;justify-content:center;margin:16px 0 4px}
 .logout-bar{display:flex;justify-content:center;margin:18px 0 6px}
 .logout-bar .btn-logout{padding:14px 34px;font-size:1.1rem}
 @media(max-width:820px){
@@ -137,6 +175,12 @@ $flash = get_flash();
 <?php else: ?>
   <div class="section-head"><div class="eyebrow">Dashboard</div><h2>Bookings &amp; messages</h2></div>
   <?php if ($flash): ?><div class="alert alert-<?= e($flash[0]) ?>"><?= e($flash[1]) ?></div><?php endif; ?>
+  <?php if ($waTicket): ?>
+  <div class="wa-ticket-bar"><a class="btn-wa btn-wa-lg" href="<?= e($waTicket['url']) ?>" target="_blank" rel="noopener">🎟️ Envoyer ticket WhatsApp à <?= e($waTicket['name']) ?></a></div>
+  <?php endif; ?>
+  <?php if ($waRefusal): ?>
+  <div class="wa-ticket-bar"><a class="btn-wa btn-wa-lg btn-wa-refusal" href="<?= e($waRefusal['url']) ?>" target="_blank" rel="noopener">🚫 Envoyer refus WhatsApp à <?= e($waRefusal['name']) ?></a></div>
+  <?php endif; ?>
   <div class="stats stats-admin">
     <div><b><?= $stats['total'] ?></b><span>total bookings</span></div>
     <div><b><?= $stats['pending'] ?></b><span>pending</span></div>
@@ -160,7 +204,13 @@ $flash = get_flash();
         <button name="act" value="confirmed" title="Confirm">✅</button>
         <button name="act" value="cancelled" title="Cancel">🚫</button>
         <button name="act" value="delete" title="Delete" onclick="return confirm('Delete this booking?')">🗑️</button>
-      </form></td>
+      </form>
+      <?php if ($b['status'] === 'confirmed'): ?>
+      <div style="margin-top:8px"><a class="btn-wa" href="<?= e(wa_ticket_url($b, $config['currency'])) ?>" target="_blank" rel="noopener" title="Renvoyer le ticket de confirmation sur WhatsApp">🎟️ Ticket WhatsApp</a></div>
+      <?php elseif ($b['status'] === 'cancelled'): ?>
+      <div style="margin-top:8px"><a class="btn-wa btn-wa-refusal" href="<?= e(wa_refusal_url($b)) ?>" target="_blank" rel="noopener" title="Renvoyer le message de refus sur WhatsApp">🚫 Refus WhatsApp</a></div>
+      <?php endif; ?>
+      </td>
     </tr>
     <?php endforeach; ?>
     <?php if (!$bookings): ?><tr><td colspan="10">No bookings yet.</td></tr><?php endif; ?>
